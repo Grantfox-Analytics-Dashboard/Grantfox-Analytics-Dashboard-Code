@@ -1,0 +1,65 @@
+{
+  "name": "grantfox-analytics-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "pnpm@9.12.0",
+  "scripts": {
+    "dev": "concurrently \"pnpm --filter @grantfox-analytics/indexer dev\" \"pnpm --filter @grantfox-analytics/api dev\" \"pnpm --filter @grantfox-analytics/frontend dev\"",
+    "dev:indexer": "pnpm --filter @grantfox-analytics/indexer dev",
+    "dev:api": "pnpm --filter @grantfox-analytics/api dev",
+    "dev:frontend": "pnpm --filter @grantfox-analytics/frontend dev",
+    "build": "pnpm -r build",
+    "lint": "eslint . --ext .ts,.tsx,.js,.jsx --report-unused-disable-directives --max-warnings 0",
+    "lint:fix": "eslint . --ext .ts,.tsx,.js,.jsx --fix",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md,css,scss,html}\"",
+    "test": "pnpm -r --if-present test",
+    "prepare": "husky install",
+    "commitlint": "commitlint --edit \"$1\"",
+    "test:ci": "pnpm --filter @grantfox-analytics/api test && pnpm --filter @grantfox-analytics/indexer test && pnpm --filter @grantfox-analytics/frontend test:ci",
+    "test:e2e": "pnpm --filter @grantfox-analytics/e2e test",
+    "test:e2e:ui": "pnpm --filter @grantfox-analytics/e2e test:ui",
+    "test:e2e:debug": "pnpm --filter @grantfox-analytics/e2e test:debug",
+    "test:e2e:headed": "pnpm --filter @grantfox-analytics/e2e test:headed",
+    "test:e2e:chrome": "pnpm --filter @grantfox-analytics/e2e test:chrome",
+    "test:e2e:firefox": "pnpm --filter @grantfox-analytics/e2e test:firefox",
+    "test:e2e:webkit": "pnpm --filter @grantfox-analytics/e2e test:webkit",
+    "test:e2e:codegen": "pnpm --filter @grantfox-analytics/e2e codegen",
+    "backup:run": "docker compose run --rm -e RUN_ONCE=true postgres-backup",
+    "backup:verify": "docker compose run --rm postgres-backup /bin/sh /scripts/verify-latest-backup.sh",
+    "backup:health": "docker compose run --rm postgres-backup /bin/sh /scripts/check-backup-health.sh",
+    "db:migrate": "pnpm --filter @grantfox-analytics/indexer db:migrate",
+    "db:migrate:down": "pnpm --filter @grantfox-analytics/indexer db:migrate:down",
+    "db:migrate:create": "pnpm --filter @grantfox-analytics/indexer db:migrate:create",
+    "db:explain": "sh scripts/database/analyze-query-plans.sh"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^18.6.0",
+    "@commitlint/config-conventional": "^18.6.0",
+    "@typescript-eslint/eslint-plugin": "^6.10.0",
+    "@typescript-eslint/parser": "^6.10.0",
+    "concurrently": "^9.2.1",
+    "eslint": "^8.53.0",
+    "eslint-config-prettier": "^9.0.0",
+    "eslint-plugin-prettier": "^5.0.0",
+    "husky": "^8.0.3",
+    "lint-staged": "^14.0.0",
+    "pnpm": "^10.32.1",
+    "prettier": "^3.0.0",
+    "typescript": "^5.9.3"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,jsx}": [
+      "pnpm exec eslint --fix",
+      "pnpm exec prettier --write"
+    ],
+    "*.{json,md,css,scss,html}": [
+      "pnpm exec prettier --write"
+    ],
+    "pnpm-lock.yaml": [
+      "pnpm exec prettier --write"
+    ]
+  },
+  "dependencies": {
+    "prom-client": "15.1.0"
+  }
+}
