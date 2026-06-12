@@ -1,13 +1,8 @@
 import { GraphQLResolveInfo } from 'graphql';
 import { db, CACHE_TTL } from '../database/connection';
 import { mapOperation, mapTransaction } from '../utils/mappers';
-import type { ApiLoaders } from '../loaders';
 import { ValidationService } from '../services/validation';
 import { withResolverLogging, NotFoundError } from '../utils/resolver-error';
-
-export interface ResolverContext {
-  loaders: ApiLoaders;
-}
 
 export const transactionResolvers = {
   Query: {
@@ -26,7 +21,7 @@ export const transactionResolvers = {
             memoType?: string;
           };
         },
-        context: ResolverContext,
+        context: any,
         _info: GraphQLResolveInfo
       ) => {
       const { first = 20, after, before } = args.pagination || {};
@@ -155,7 +150,7 @@ export const transactionResolvers = {
       async (
         parent: unknown,
         args: { hash: string },
-        context: ResolverContext,
+        context: any,
         _info: GraphQLResolveInfo
       ) => {
         const cacheKey = `transaction:${args.hash}`;
@@ -217,11 +212,11 @@ export const transactionResolvers = {
       async (
         parent: { hash: string },
         _args: unknown,
-        context: ResolverContext,
+        context: any,
         _info: GraphQLResolveInfo
       ) => {
         const operations = await context.loaders.transactionOperationsLoader.load(parent.hash);
-        return operations.map((op) => mapOperation(op));
+        return operations.map((op: any) => mapOperation(op));
       }
     ),
   },

@@ -121,7 +121,7 @@ export const ledgerResolvers = {
       async (
         parent: unknown,
         args: { sequence: number },
-        context: { loaders: ApiLoaders },
+        context: any,
         _info: GraphQLResolveInfo
       ) => {
         const cacheKey = `ledger:${args.sequence}`;

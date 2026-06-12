@@ -114,7 +114,7 @@ CREATE TABLE trustlines (
     account_id VARCHAR(56) NOT NULL REFERENCES accounts(account_id) ON DELETE CASCADE,
     asset_id INTEGER NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
     balance VARCHAR(32) NOT NULL DEFAULT '0',
-    limit VARCHAR(32) NOT NULL DEFAULT '0',
+    "limit" VARCHAR(32) NOT NULL DEFAULT '0',
     buying_liabilities VARCHAR(32) NOT NULL DEFAULT '0',
     selling_liabilities VARCHAR(32) NOT NULL DEFAULT '0',
     is_authorized BOOLEAN DEFAULT TRUE,

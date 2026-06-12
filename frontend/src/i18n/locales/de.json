@@ -1,6 +1,6 @@
 {
   "app": {
-    "title": "Stellar Analytics Dashboard",
+    "title": "Grantfox Analytics Dashboard",
     "network": "Netzwerk",
     "latestLedger": "Letztes Hauptbuch",
     "refreshing": "Aktualisiere…",

@@ -1,77 +1,64 @@
 /**
- * ThemeContext
+ * ThemeContext — light/dark theme management.
  *
- * Provides theme management with:
- * - System theme detection
- * - localStorage persistence
- * - Theme toggle functionality
+ * Reads the initial theme synchronously from localStorage so there
+ * is never a blank-screen flash. No `mounted` guard needed in a
+ * Vite CSR app (that pattern is for Next.js SSR only).
  */
-import { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 
-type Theme = "light" | "dark";
+type Theme = 'light' | 'dark';
 
 interface ThemeContextType {
   theme: Theme;
   toggleTheme: () => void;
 }
 
+const THEME_KEY = 'grantfox-theme';
+
+function getInitialTheme(): Theme {
+  try {
+    const saved = localStorage.getItem(THEME_KEY) as Theme | null;
+    if (saved === 'light' || saved === 'dark') return saved;
+  } catch {
+    // localStorage unavailable
+  }
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
-const THEME_KEY = "stellar-analytics-theme";
-
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<Theme>("light");
-  const [mounted, setMounted] = useState(false);
+  const [theme, setTheme] = useState<Theme>(getInitialTheme);
 
+  // Apply theme to <html> and persist whenever it changes
   useEffect(() => {
-    setMounted(true);
-    
-    // Check localStorage first
-    const savedTheme = localStorage.getItem(THEME_KEY) as Theme | null;
-    
-    if (savedTheme) {
-      setTheme(savedTheme);
-    } else {
-      // Detect system preference
-      const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-      setTheme(prefersDark ? "dark" : "light");
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // ignore
     }
-  }, []);
+  }, [theme]);
 
+  // Keep in sync with OS preference when no explicit choice is stored
   useEffect(() => {
-    if (!mounted) return;
-
-    // Apply theme to document
-    document.documentElement.setAttribute("data-theme", theme);
-    
-    // Save to localStorage
-    localStorage.setItem(THEME_KEY, theme);
-  }, [theme, mounted]);
-
-  // Listen for system theme changes
-  useEffect(() => {
-    if (!mounted) return;
-
-    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-    
-    const handleChange = (e: MediaQueryListEvent) => {
-      // Only update if user hasn't manually set a preference
-      if (!localStorage.getItem(THEME_KEY)) {
-        setTheme(e.matches ? "dark" : "light");
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const handler = (e: MediaQueryListEvent) => {
+      try {
+        if (!localStorage.getItem(THEME_KEY)) {
+          setTheme(e.matches ? 'dark' : 'light');
+        }
+      } catch {
+        setTheme(e.matches ? 'dark' : 'light');
       }
     };
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, []);
 
-    mediaQuery.addEventListener("change", handleChange);
-    return () => mediaQuery.removeEventListener("change", handleChange);
-  }, [mounted]);
-
-  const toggleTheme = () => {
-    setTheme(prev => prev === "light" ? "dark" : "light");
-  };
-
-  if (!mounted) {
-    return null;
-  }
+  const toggleTheme = () =>
+    setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
 
   return (
     <ThemeContext.Provider value={{ theme, toggleTheme }}>
@@ -81,9 +68,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 }
 
 export function useTheme(): ThemeContextType {
-  const context = useContext(ThemeContext);
-  if (context === undefined) {
-    throw new Error("useTheme must be used within a ThemeProvider");
-  }
-  return context;
+  const ctx = useContext(ThemeContext);
+  if (!ctx) throw new Error('useTheme must be used within ThemeProvider');
+  return ctx;
 }

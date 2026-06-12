@@ -1,5 +1,4 @@
 import { Asset, OperationType } from '../types/stellar';
-import { Horizon } from '@stellar/stellar-sdk';
 
 /**
  * Format asset to a standardized string representation
@@ -104,7 +103,8 @@ export function getOperationTypeName(type: OperationType): string {
  */
 export function isValidStellarAddress(address: string): boolean {
   try {
-    return Horizon.AccountResponse.checkAddress(address);
+    // A valid Stellar public key starts with G and is 56 chars
+    return /^G[A-Z0-9]{55}$/.test(address);
   } catch {
     return false;
   }
@@ -115,7 +115,8 @@ export function isValidStellarAddress(address: string): boolean {
  */
 export function isValidStellarSecret(secret: string): boolean {
   try {
-    const keypair = StellarKeypair.fromSecret(secret);
+    const { Keypair } = require('@stellar/stellar-sdk');
+    const keypair = Keypair.fromSecret(secret);
     return !!keypair.publicKey();
   } catch {
     return false;
@@ -179,5 +180,3 @@ export function debounce<T extends (...args: any[]) => any>(
   };
 }
 
-// Import Stellar SDK types
-import * as StellarKeypair from '@stellar/stellar-sdk';

@@ -1,119 +1,93 @@
 /**
- * TransactionsList component with pagination support
- *
- * Displays a paginated list of transactions using cursor-based pagination
- * from the GraphQL API.
+ * TransactionsList — live transaction data from Stellar Horizon public API.
  */
-import { useQuery } from '@apollo/client';
-import { TRANSACTIONS_QUERY } from '../graphql/queries';
-import { Pagination, PageInfo } from './Pagination';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
-interface TransactionEdge {
-  cursor: string;
-  node: {
-    id: string;
-    hash: string;
-    successful: boolean;
-    ledger: number;
-    createdAt: string;
-    sourceAccount: string;
-    feeCharged: number;
-    operationCount: number;
-  };
+const HORIZON_URL = 'https://horizon.stellar.org';
+
+interface Transaction {
+  id: string;
+  hash: string;
+  successful: boolean;
+  ledger: number;
+  created_at: string;
+  source_account: string;
+  fee_charged: string;
+  operation_count: number;
 }
 
-interface TransactionsData {
-  transactions: {
-    edges: TransactionEdge[];
-    pageInfo: PageInfo;
-    totalCount: number;
-  };
+function truncate(str: string, head = 8, tail = 8) {
+  if (str.length <= head + tail + 3) return str;
+  return `${str.slice(0, head)}…${str.slice(-tail)}`;
 }
 
 export function TransactionsList() {
   const { t, i18n } = useTranslation();
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [pageSize, setPageSize] = useState(25);
-  const [after, setAfter] = useState<string | null>(null);
-  const [previousCursors, setPreviousCursors] = useState<string[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [prevCursors, setPrevCursors] = useState<string[]>([]);
+  const [copied, setCopied] = useState<string | null>(null);
 
-  const { data, loading, error } = useQuery<TransactionsData>(TRANSACTIONS_QUERY, {
-    variables: {
-      first: pageSize,
-      after,
-    },
-    notifyOnNetworkStatusChange: true,
-  });
-
-  const transactions = data?.transactions.edges.map((edge) => edge.node) || [];
-  const pageInfo = data?.transactions.pageInfo || { hasNextPage: false, endCursor: null };
-  const totalCount = data?.transactions.totalCount || 0;
-
-  const handlePageSizeChange = (newSize: number) => {
-    setPageSize(newSize);
-    setAfter(null);
-    setPreviousCursors([]);
-  };
-
-  const handleLoadNext = (cursor: string | null) => {
-    if (cursor && pageInfo.hasNextPage) {
-      setPreviousCursors([...previousCursors, after || '']);
-      setAfter(cursor);
+  const fetchTxs = async (after?: string, limit = pageSize) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const params = new URLSearchParams({
+        order: 'desc',
+        limit: String(limit),
+        ...(after ? { cursor: after } : {}),
+      });
+      const res = await fetch(`${HORIZON_URL}/transactions?${params}`);
+      if (!res.ok) throw new Error(`Horizon returned ${res.status}`);
+      const json = await res.json();
+      setTransactions(json._embedded?.records ?? []);
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
     }
   };
 
-  const handleLoadPrevious = () => {
-    if (previousCursors.length > 0) {
-      const newPreviousCursors = previousCursors.slice(0, -1);
-      setPreviousCursors(newPreviousCursors);
-      setAfter(newPreviousCursors[newPreviousCursors.length - 1] || null);
-    }
+  useEffect(() => { fetchTxs(); }, [pageSize]);
+
+  const copyToClipboard = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(text);
+      setTimeout(() => setCopied(null), 1500);
+    } catch { /* ignore */ }
   };
 
-  const formatDate = (iso: string) => {
-    const d = new Date(iso);
-    return d.toLocaleString(i18n.language);
-  };
+  const formatDate = (iso: string) => new Date(iso).toLocaleString(i18n.language);
+  const formatFee = (stroops: string) => (parseInt(stroops) / 10_000_000).toFixed(7) + ' XLM';
 
-  const formatHash = (hash: string) => {
-    return `${hash.slice(0, 8)}...${hash.slice(-8)}`;
-  };
-
-  const formatAccount = (account: string) => {
-    return `${account.slice(0, 8)}...${account.slice(-8)}`;
-  };
-
-  if (loading && !data) {
+  if (loading && transactions.length === 0) {
     return (
       <section className="card" aria-busy="true">
         <h3 style={{ margin: '0 0 16px', fontSize: '16px', fontWeight: 700 }}>
           {t('transactions.title')}
         </h3>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          {[0, 1, 2, 3, 4].map((i) => (
-            <div
-              key={i}
-              style={{
-                padding: '12px',
-                background: 'var(--color-skeleton)',
-                borderRadius: '8px',
-                height: '80px',
-              }}
-            />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="skeleton-line" style={{ height: '36px', borderRadius: '6px' }} />
           ))}
         </div>
       </section>
     );
   }
 
-  if (error && !data) {
+  if (error) {
     return (
       <section className="card" role="alert">
         <h3 style={{ margin: '0 0 8px', fontSize: '16px', fontWeight: 700 }}>
           {t('transactions.title')}
         </h3>
-        <p style={{ margin: 0, fontSize: '13px', color: 'var(--color-error)' }}>{error.message}</p>
+        <p style={{ margin: 0, fontSize: '13px', color: 'var(--color-error)' }}>{error}</p>
+        <button className="btn" style={{ marginTop: '12px' }} onClick={() => fetchTxs()}>Retry</button>
       </section>
     );
   }
@@ -124,152 +98,107 @@ export function TransactionsList() {
         {t('transactions.title')}
       </h3>
 
-      {transactions.length === 0 ? (
-        <p style={{ margin: 0, fontSize: '13px', color: 'var(--color-text-muted)' }}>
-          {t('transactions.noData')}
-        </p>
-      ) : (
-        <>
-          <div style={{ overflowX: 'auto' }}>
-            <table
-              style={{
-                width: '100%',
-                borderCollapse: 'collapse',
-                fontSize: '13px',
-              }}
-            >
-              <thead>
-                <tr
-                  style={{
-                    borderBottom: '2px solid var(--color-border-light)',
-                    textAlign: 'left',
-                  }}
-                >
-                  <th
-                    style={{
-                      padding: '8px',
-                      fontWeight: 600,
-                      color: 'var(--color-text-secondary)',
-                    }}
+      <div className="overflow-table">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>{t('transactions.hash')}</th>
+              <th>{t('transactions.status')}</th>
+              <th>{t('transactions.ledger')}</th>
+              <th>{t('transactions.sourceAccount')}</th>
+              <th>{t('transactions.fee')}</th>
+              <th>{t('transactions.operations')}</th>
+              <th>{t('transactions.createdAt')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {transactions.map((tx) => (
+              <tr key={tx.id}>
+                <td>
+                  <button
+                    className="monospace"
+                    onClick={() => copyToClipboard(tx.hash)}
+                    title={copied === tx.hash ? 'Copied!' : tx.hash}
+                    style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: 0, color: 'var(--color-primary)', fontSize: '13px', textDecoration: 'underline dotted' }}
                   >
-                    {t('transactions.hash')}
-                  </th>
-                  <th
-                    style={{
-                      padding: '8px',
-                      fontWeight: 600,
-                      color: 'var(--color-text-secondary)',
-                    }}
+                    {copied === tx.hash ? '✓ copied' : truncate(tx.hash)}
+                  </button>
+                </td>
+                <td>
+                  <span className={`badge ${tx.successful ? 'badge-success' : 'badge-error'}`}>
+                    {tx.successful ? t('transactions.success') : t('transactions.failed')}
+                  </span>
+                </td>
+                <td style={{ fontVariantNumeric: 'tabular-nums' }}>
+                  #{tx.ledger.toLocaleString()}
+                </td>
+                <td>
+                  <button
+                    className="monospace"
+                    onClick={() => copyToClipboard(tx.source_account)}
+                    title={copied === tx.source_account ? 'Copied!' : tx.source_account}
+                    style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: 0, color: 'var(--color-text-secondary)', fontSize: '13px' }}
                   >
-                    {t('transactions.status')}
-                  </th>
-                  <th
-                    style={{
-                      padding: '8px',
-                      fontWeight: 600,
-                      color: 'var(--color-text-secondary)',
-                    }}
-                  >
-                    {t('transactions.ledger')}
-                  </th>
-                  <th
-                    style={{
-                      padding: '8px',
-                      fontWeight: 600,
-                      color: 'var(--color-text-secondary)',
-                    }}
-                  >
-                    {t('transactions.sourceAccount')}
-                  </th>
-                  <th
-                    style={{
-                      padding: '8px',
-                      fontWeight: 600,
-                      color: 'var(--color-text-secondary)',
-                    }}
-                  >
-                    {t('transactions.fee')}
-                  </th>
-                  <th
-                    style={{
-                      padding: '8px',
-                      fontWeight: 600,
-                      color: 'var(--color-text-secondary)',
-                    }}
-                  >
-                    {t('transactions.operations')}
-                  </th>
-                  <th
-                    style={{
-                      padding: '8px',
-                      fontWeight: 600,
-                      color: 'var(--color-text-secondary)',
-                    }}
-                  >
-                    {t('transactions.createdAt')}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {transactions.map((tx) => (
-                  <tr
-                    key={tx.id}
-                    style={{
-                      borderBottom: '1px solid var(--color-border-light)',
-                    }}
-                  >
-                    <td style={{ padding: '8px', fontFamily: 'monospace' }}>
-                      {formatHash(tx.hash)}
-                    </td>
-                    <td style={{ padding: '8px' }}>
-                      <span
-                        style={{
-                          padding: '2px 8px',
-                          borderRadius: '4px',
-                          fontSize: '11px',
-                          fontWeight: 600,
-                          background: tx.successful
-                            ? 'var(--color-success-bg)'
-                            : 'var(--color-error-bg)',
-                          color: tx.successful ? 'var(--color-success)' : 'var(--color-error)',
-                        }}
-                      >
-                        {tx.successful ? t('transactions.success') : t('transactions.failed')}
-                      </span>
-                    </td>
-                    <td style={{ padding: '8px', fontVariantNumeric: 'tabular-nums' }}>
-                      #{tx.ledger}
-                    </td>
-                    <td style={{ padding: '8px', fontFamily: 'monospace' }}>
-                      {formatAccount(tx.sourceAccount)}
-                    </td>
-                    <td style={{ padding: '8px', fontVariantNumeric: 'tabular-nums' }}>
-                      {tx.feeCharged.toLocaleString(i18n.language)} str
-                    </td>
-                    <td style={{ padding: '8px', fontVariantNumeric: 'tabular-nums' }}>
-                      {tx.operationCount}
-                    </td>
-                    <td style={{ padding: '8px', color: 'var(--color-text-secondary)' }}>
-                      {formatDate(tx.createdAt)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    {copied === tx.source_account ? '✓ copied' : truncate(tx.source_account)}
+                  </button>
+                </td>
+                <td style={{ fontVariantNumeric: 'tabular-nums' }}>
+                  {formatFee(tx.fee_charged)}
+                </td>
+                <td style={{ fontVariantNumeric: 'tabular-nums' }}>
+                  {tx.operation_count}
+                </td>
+                <td style={{ color: 'var(--color-text-secondary)' }}>
+                  {formatDate(tx.created_at)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
-          <Pagination
-            totalCount={totalCount}
-            pageInfo={pageInfo}
-            pageSize={pageSize}
-            onPageSizeChange={handlePageSizeChange}
-            onLoadNext={handleLoadNext}
-            onLoadPrevious={handleLoadPrevious}
-            currentCursor={after}
-            previousCursors={previousCursors}
-          />
-        </>
-      )}
+      {/* Pagination */}
+      <div className="pagination" style={{ marginTop: '16px' }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--color-text-secondary)' }}>
+          Rows:
+          <select
+            value={pageSize}
+            onChange={(e) => { setPrevCursors([]); setCursor(null); setPageSize(Number(e.target.value)); }}
+            style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid var(--color-border)', background: 'var(--color-card-background)', color: 'var(--color-text-primary)', fontSize: '13px' }}
+          >
+            {[10, 25, 50].map(s => <option key={s} value={s}>{s}</option>)}
+          </select>
+        </label>
+        <div className="pagination-controls">
+          <button
+            className="btn"
+            disabled={prevCursors.length === 0}
+            onClick={() => {
+              const prev = prevCursors.slice(0, -1);
+              setPrevCursors(prev);
+              const c = prev[prev.length - 1] ?? null;
+              setCursor(c);
+              fetchTxs(c ?? undefined);
+            }}
+          >
+            Previous
+          </button>
+          <button
+            className="btn"
+            disabled={transactions.length < pageSize}
+            onClick={() => {
+              const last = transactions[transactions.length - 1];
+              if (!last) return;
+              const newCursor = last.paging_token ?? last.id;
+              setPrevCursors([...prevCursors, cursor ?? '']);
+              setCursor(newCursor);
+              fetchTxs(newCursor);
+            }}
+          >
+            Next
+          </button>
+        </div>
+      </div>
     </section>
   );
 }

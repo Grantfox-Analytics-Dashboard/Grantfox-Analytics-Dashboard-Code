@@ -37,9 +37,9 @@ FOREIGN KEY (ledger_sequence) REFERENCES ledgers(sequence) ON DELETE CASCADE;
 
 -- Add status column to track constraint validation results
 -- This helps with testing and monitoring constraint enforcement
-COMMENT ON CONSTRAINT transactions_ledger_sequence_fkey IS 'Ensures transaction references valid ledger; cascades on ledger delete';
-COMMENT ON CONSTRAINT operations_transaction_hash_fkey IS 'Ensures operation references valid transaction; cascades on transaction delete';
-COMMENT ON CONSTRAINT operations_ledger_sequence_fkey IS 'Ensures operation references valid ledger; cascades on ledger delete';
+COMMENT ON CONSTRAINT transactions_ledger_sequence_fkey ON transactions IS 'Ensures transaction references valid ledger; cascades on ledger delete';
+COMMENT ON CONSTRAINT operations_transaction_hash_fkey ON operations IS 'Ensures operation references valid transaction; cascades on transaction delete';
+COMMENT ON CONSTRAINT operations_ledger_sequence_fkey ON operations IS 'Ensures operation references valid ledger; cascades on ledger delete';
 `);
 };
 

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 120" fill="none">
+  <!-- G lettermark -->
+  <path d="M60 20 C32 20 12 40 12 60 C12 80 32 100 60 100 C78 100 92 92 100 80 L100 58 L58 58 L58 72 L84 72 C80 80 72 86 60 86 C40 86 28 74 28 60 C28 46 40 34 60 34 C70 34 78 38 84 46 L96 38 C88 27 75 20 60 20Z" fill="currentColor"/>
+  <!-- F lettermark -->
+  <path d="M120 22 L120 98 L136 98 L136 66 L172 66 L172 52 L136 52 L136 36 L176 36 L176 22 L120 22Z" fill="currentColor"/>
+  <!-- Wordmark: RANTFOX -->
+  <text x="200" y="76" font-family="'Segoe UI', Arial, sans-serif" font-weight="800" font-size="52" letter-spacing="-1" fill="currentColor">RANTFOX</text>
+  <!-- Accent line -->
+  <rect x="200" y="88" width="190" height="4" rx="2" fill="currentColor" opacity="0.4"/>
+  <!-- Tagline -->
+  <text x="200" y="108" font-family="'Segoe UI', Arial, sans-serif" font-weight="400" font-size="13" letter-spacing="4" fill="currentColor" opacity="0.6">ANALYTICS</text>
+</svg>
